@@ -17,9 +17,15 @@ const KIND_LABEL: Record<IncomeKind, string> = {
 };
 
 function incomeText(i: Income) {
-  if (i.kind === 'monthly') return `${brl(i.amount)} todo dia ${i.days[0]}`;
-  if (i.kind === 'twice') return `${brl(i.amount)} nos dias ${i.days[0]} e ${i.days[1]}`;
-  if (i.kind === 'weekly') return `${brl(i.amount)} toda ${weekdayName(i.weekday)}`;
+  const v = i.amount > 0 ? brl(i.amount) : 'Valor varia';
+  if (i.kind === 'monthly') return `${v} · todo dia ${i.days[0]}`;
+  if (i.kind === 'twice') {
+    const [a, b] = i.amounts && i.amounts.length === 2 ? i.amounts : [i.amount, i.amount];
+    if (a === b) return `${v} · dias ${i.days[0]} e ${i.days[1]}`;
+    const f = (x: number) => (x > 0 ? brl(x) : 'varia');
+    return `${f(a)} dia ${i.days[0]} · ${f(b)} dia ${i.days[1]}`;
+  }
+  if (i.kind === 'weekly') return `${v} · toda ${weekdayName(i.weekday)}`;
   return KIND_LABEL[i.kind];
 }
 
@@ -30,7 +36,9 @@ export default function Ajustes() {
   const s = useStyles();
   const [editing, setEditing] = useState(false);
   const [kind, setKind] = useState<IncomeKind>(data?.income.kind ?? 'monthly');
-  const [digits, setDigits] = useState(digitsOf(data?.income.amount ?? 0));
+  const [digits, setDigits] = useState(digitsOf(data?.income.amounts?.[0] ?? data?.income.amount ?? 0));
+  const [digits2, setDigits2] = useState(digitsOf(data?.income.amounts?.[1] ?? data?.income.amount ?? 0));
+  const [which, setWhich] = useState<0 | 1>(0);
   const [d1, setD1] = useState(data?.income.days[0] ?? 5);
   const [d2, setD2] = useState(data?.income.days[1] ?? 20);
   const [wd, setWd] = useState(data?.income.weekday ?? 5);
@@ -82,27 +90,41 @@ export default function Ajustes() {
           </View>
           {fixed && (
             <>
-              <Text style={[s.editTitle, { marginTop: 16 }]}>{kind === 'weekly' ? 'Quanto cai por semana' : kind === 'twice' ? 'Quanto cai de cada vez' : 'Quanto cai por mês'}</Text>
-              <AmountDisplay digits={digits} />
+              <Text style={[s.editTitle, { marginTop: 16 }]}>{kind === 'weekly' ? 'Quanto cai por semana' : kind === 'twice' ? 'Quanto cai em cada pagamento' : 'Quanto cai por mês'}</Text>
+              <AmountDisplay digits={kind === 'twice' && which === 1 ? digits2 : digits} />
               {kind === 'weekly' ? (
                 <Step label="Dia da semana" value={weekdayName(wd)} minus={() => setWd((w) => (w + 6) % 7)} plus={() => setWd((w) => (w + 1) % 7)} />
+              ) : kind === 'twice' ? (
+                ([0, 1] as const).map((i) => (
+                  <Pressable key={i} onPress={() => setWhich(i)} style={[s.payRow, which === i && s.payRowOn]} accessibilityRole="radio" accessibilityState={{ checked: which === i }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.rowTxt}>{i === 0 ? '1º pagamento' : '2º pagamento'}</Text>
+                      <Text style={s.rowSub}>{(i === 0 ? digits : digits2) ? brl(Number(i === 0 ? digits : digits2) / 100) : 'Valor varia'}</Text>
+                    </View>
+                    <Step
+                      label=""
+                      value={`dia ${i === 0 ? d1 : d2}`}
+                      minus={() => (i === 0 ? setD1 : setD2)((d) => (d > 1 ? d - 1 : 31))}
+                      plus={() => (i === 0 ? setD1 : setD2)((d) => (d < 31 ? d + 1 : 1))}
+                    />
+                  </Pressable>
+                ))
               ) : (
-                <>
-                  <Step label={kind === 'twice' ? 'Primeiro pagamento' : 'Dia do pagamento'} value={`dia ${d1}`} minus={() => setD1((d) => (d > 1 ? d - 1 : 31))} plus={() => setD1((d) => (d < 31 ? d + 1 : 1))} />
-                  {kind === 'twice' && <Step label="Segundo pagamento" value={`dia ${d2}`} minus={() => setD2((d) => (d > 1 ? d - 1 : 31))} plus={() => setD2((d) => (d < 31 ? d + 1 : 1))} />}
-                </>
+                <Step label="Dia do pagamento" value={`dia ${d1}`} minus={() => setD1((d) => (d > 1 ? d - 1 : 31))} plus={() => setD1((d) => (d < 31 ? d + 1 : 1))} />
               )}
               <View style={{ marginTop: 12 }}>
-                <AmountPad digits={digits} onChange={setDigits} />
+                <AmountPad digits={kind === 'twice' && which === 1 ? digits2 : digits} onChange={kind === 'twice' && which === 1 ? setDigits2 : setDigits} />
               </View>
             </>
           )}
           <PrimaryButton
             label="Salvar"
             style={{ marginTop: 14 }}
-            disabled={(fixed && !digits) || (kind === 'twice' && d1 === d2)}
+            disabled={kind === 'twice' && d1 === d2}
             onPress={() => {
-              setIncome({ kind, amount: fixed ? Number(digits) / 100 : 0, days: kind === 'twice' ? [d1, d2] : [d1], weekday: wd });
+              const a1 = fixed ? Number(digits || '0') / 100 : 0;
+              const a2 = Number(digits2 || '0') / 100;
+              setIncome({ kind, amount: a1, amounts: kind === 'twice' ? [a1, a2] : undefined, days: kind === 'twice' ? [d1, d2] : [d1], weekday: wd });
               setEditing(false);
             }}
           />
@@ -155,8 +177,8 @@ function Step({ label, value, minus, plus }: { label: string; value: string; min
   const s = useStyles();
   const { c } = useTheme();
   return (
-    <View style={s.stepRow}>
-      <Text style={s.rowTxt}>{label}</Text>
+    <View style={[s.stepRow, !label && { marginTop: 0 }]}>
+      {!!label && <Text style={s.rowTxt}>{label}</Text>}
       <View style={s.stepper}>
         <Pressable onPress={minus} style={s.stepBtn} hitSlop={6} accessibilityLabel="Diminuir">
           <Ionicons name="remove" size={18} color={c.text} />
@@ -184,7 +206,9 @@ const useStyles = themed('ajustes', (c) => ({
   editTitle: { fontFamily: font.semibold, fontSize: 15, color: c.text },
   radio: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   radioTxt: { fontFamily: font.regular, fontSize: 15.5, color: c.text },
-  stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 8 },
+  payRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, padding: 10, borderRadius: 14, backgroundColor: c.bg, borderWidth: 2, borderColor: 'transparent' },
+  payRowOn: { borderColor: c.ink },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center' },
   stepVal: { fontFamily: font.semibold, fontSize: 15, color: c.text, minWidth: 70, textAlign: 'center' },

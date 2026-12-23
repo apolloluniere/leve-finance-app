@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brl } from '../core/calc';
+import { brl, payAmount } from '../core/calc';
 import { useData } from '../store/data';
 import { font, themed } from '../theme';
 import { AmountDisplay, AmountPad, digitsOf, PrimaryButton } from '../ui/kit';
@@ -20,7 +20,7 @@ export default function Entrada() {
   const { data, summary, addIncome, setBalance } = useData();
   const s = useStyles();
   const isBalance = mode === 'balance';
-  const [digits, setDigits] = useState(() => (payday && data ? digitsOf(data.income.amount) : isBalance && summary ? digitsOf(Math.max(0, summary.balance)) : ''));
+  const [digits, setDigits] = useState(() => (payday && data ? digitsOf(payAmount(data.income, payday)) : isBalance && summary ? digitsOf(Math.max(0, summary.balance)) : ''));
 
   const value = Number(digits || '0') / 100;
   const title = isBalance ? 'Corrigir saldo' : payday ? 'Quanto caiu?' : 'Entrou dinheiro';

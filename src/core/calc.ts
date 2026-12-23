@@ -15,6 +15,8 @@ export type Income = {
   kind: IncomeKind;
   /** Quanto cai em cada pagamento (mensal, 2x, semanal). Diária/variável: 0 se não souber. */
   amount: number;
+  /** Duas vezes por mês com valores diferentes: [valor do 1º dia, valor do 2º dia]. Sem isso, usa `amount` nos dois. */
+  amounts?: number[];
   /** Dias do mês em que recebe: [5] (mensal) ou [5, 20] (2x por mês). */
   days: number[];
   /** Dia da semana em que recebe (semanal): 0 = domingo ... 6 = sábado. */
@@ -148,6 +150,16 @@ export function nextPayday(income: Income, today: string): string | null {
   if (income.kind === 'daily') return addDays(today, 1);
   const list = paydaysBetween(income, addDays(today, 1), addDays(today, 62));
   return list[0] ?? null;
+}
+
+/** Quanto deve cair num dia de pagamento (2x por mês pode ter um valor para cada dia). */
+export function payAmount(income: Income, payday: string): number {
+  if (income.kind === 'twice' && income.amounts && income.amounts.length === 2) {
+    const month = monthOf(payday);
+    const i = income.days.findIndex((d) => dateInMonth(month, d) === payday);
+    if (i >= 0 && i < 2) return income.amounts[i];
+  }
+  return income.amount;
 }
 
 /** Pagamento previsto que já chegou e a pessoa ainda não confirmou (mostra "Seu salário caiu?"). */

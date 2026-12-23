@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { IncomeKind } from '../core/calc';
+import { brl, type IncomeKind } from '../core/calc';
 import { useData } from '../store/data';
 import { font, themed, useTheme } from '../theme';
 import { AmountDisplay, AmountPad, PrimaryButton, Tap, weekdayName, type IconName } from '../ui/kit';
@@ -25,6 +25,9 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<IncomeKind>('monthly');
   const [payDigits, setPayDigits] = useState('');
+  const [payDigits2, setPayDigits2] = useState('');
+  /** Duas vezes por mês: qual dos dois valores o teclado está editando. */
+  const [which, setWhich] = useState<0 | 1>(0);
   const [day1, setDay1] = useState(5);
   const [day2, setDay2] = useState(20);
   const [weekday, setWeekday] = useState(5);
@@ -35,7 +38,13 @@ export default function Onboarding() {
 
   const finish = () => {
     setup(
-      { kind, amount: Number(payDigits || '0') / 100, days: kind === 'twice' ? [day1, day2] : [day1], weekday },
+      {
+        kind,
+        amount: Number(payDigits || '0') / 100,
+        amounts: kind === 'twice' ? [Number(payDigits || '0') / 100, Number(payDigits2 || '0') / 100] : undefined,
+        days: kind === 'twice' ? [day1, day2] : [day1],
+        weekday,
+      },
       Number(balDigits || '0') / 100,
     );
     router.replace('/(tabs)');
@@ -59,9 +68,7 @@ export default function Onboarding() {
 
       {step === 0 && (
         <View style={s.welcome}>
-          <View style={s.logo}>
-            <Ionicons name="leaf" size={44} color="#34B884" />
-          </View>
+          <Image source={require('../../assets/icon.png')} style={s.logo} accessibilityIgnoresInvertColors />
           <Text style={s.brand}>Leve</Text>
           <Text style={s.tagline}>Dinheiro sem peso na cabeça.</Text>
           <Text style={s.lead}>Responda 3 perguntas e o Leve calcula, todo dia, quanto você pode gastar sem apertar nenhuma conta.</Text>
@@ -98,34 +105,45 @@ export default function Onboarding() {
 
       {step === 2 && (
         <View style={s.body2}>
-          <Text style={s.h1}>{kind === 'weekly' ? 'Quanto cai por semana?' : kind === 'twice' ? 'Quanto cai de cada vez?' : 'Quanto cai por mês?'}</Text>
+          <Text style={s.h1}>{kind === 'weekly' ? 'Quanto cai por semana?' : kind === 'twice' ? 'Quanto cai em cada pagamento?' : 'Quanto cai por mês?'}</Text>
           <View style={{ marginTop: 18 }}>
-            <AmountDisplay digits={payDigits} />
+            <AmountDisplay digits={kind === 'twice' && which === 1 ? payDigits2 : payDigits} />
           </View>
+          <Text style={s.note}>Não sabe o valor certo? Pode deixar zerado: a cada pagamento o Leve pergunta quanto caiu.</Text>
 
           {kind === 'weekly' ? (
             <View style={s.whenRow}>
               <Text style={s.whenLabel}>Dia da semana</Text>
               <Stepper value={weekdayName(weekday)} onMinus={() => setWeekday((w) => (w + 6) % 7)} onPlus={() => setWeekday((w) => (w + 1) % 7)} />
             </View>
-          ) : (
+          ) : kind === 'twice' ? (
             <>
-              <View style={s.whenRow}>
-                <Text style={s.whenLabel}>{kind === 'twice' ? 'Primeiro pagamento' : 'Dia do pagamento'}</Text>
-                <Stepper value={`dia ${day1}`} onMinus={() => setDay1((d) => (d > 1 ? d - 1 : 31))} onPlus={() => setDay1((d) => (d < 31 ? d + 1 : 1))} />
-              </View>
-              {kind === 'twice' && (
-                <View style={s.whenRow}>
-                  <Text style={s.whenLabel}>Segundo pagamento</Text>
-                  <Stepper value={`dia ${day2}`} onMinus={() => setDay2((d) => (d > 1 ? d - 1 : 31))} onPlus={() => setDay2((d) => (d < 31 ? d + 1 : 1))} />
-                </View>
-              )}
+              {([0, 1] as const).map((i) => {
+                const on = which === i;
+                const d = i === 0 ? day1 : day2;
+                const setD = i === 0 ? setDay1 : setDay2;
+                const dg = i === 0 ? payDigits : payDigits2;
+                return (
+                  <Pressable key={i} onPress={() => setWhich(i)} style={[s.whenRow, s.payRow, on && s.payRowOn]} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.whenLabel}>{i === 0 ? '1º pagamento' : '2º pagamento'}</Text>
+                      <Text style={s.payVal}>{dg ? brl(Number(dg) / 100) : 'Toque para digitar o valor'}</Text>
+                    </View>
+                    <Stepper value={`dia ${d}`} onMinus={() => setD((x) => (x > 1 ? x - 1 : 31))} onPlus={() => setD((x) => (x < 31 ? x + 1 : 1))} />
+                  </Pressable>
+                );
+              })}
             </>
+          ) : (
+            <View style={s.whenRow}>
+              <Text style={s.whenLabel}>Dia do pagamento</Text>
+              <Stepper value={`dia ${day1}`} onMinus={() => setDay1((d) => (d > 1 ? d - 1 : 31))} onPlus={() => setDay1((d) => (d < 31 ? d + 1 : 1))} />
+            </View>
           )}
 
           <View style={{ flex: 1 }} />
-          <AmountPad digits={payDigits} onChange={setPayDigits} />
-          <PrimaryButton label="Continuar" onPress={() => setStep(3)} disabled={!payDigits || (kind === 'twice' && day1 === day2)} style={{ marginTop: 12 }} />
+          <AmountPad digits={kind === 'twice' && which === 1 ? payDigits2 : payDigits} onChange={kind === 'twice' && which === 1 ? setPayDigits2 : setPayDigits} />
+          <PrimaryButton label="Continuar" onPress={() => setStep(3)} disabled={kind === 'twice' && day1 === day2} style={{ marginTop: 12 }} />
         </View>
       )}
 
@@ -168,7 +186,7 @@ const useStyles = themed('onboarding', (c) => ({
   dot: { width: 22, height: 4, borderRadius: 2, backgroundColor: c.fill },
   dotOn: { backgroundColor: c.ink },
   welcome: { flex: 1, paddingHorizontal: 24, paddingTop: 80, alignItems: 'center' },
-  logo: { width: 88, height: 88, borderRadius: 24, backgroundColor: '#111114', alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 96, height: 96, borderRadius: 24 },
   brand: { fontFamily: font.bold, fontSize: 40, letterSpacing: -1, color: c.text, marginTop: 22 },
   tagline: { fontFamily: font.medium, fontSize: 18, color: c.green, marginTop: 4 },
   lead: { fontFamily: font.regular, fontSize: 16, lineHeight: 23, color: c.text2, textAlign: 'center', marginTop: 18 },
@@ -186,6 +204,10 @@ const useStyles = themed('onboarding', (c) => ({
   optText: { fontFamily: font.regular, fontSize: 13.5, color: c.text2, marginTop: 1 },
   whenRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.card, borderRadius: 14, paddingLeft: 16, paddingRight: 8, height: 54, marginTop: 10 },
   whenLabel: { fontFamily: font.medium, fontSize: 15.5, color: c.text },
+  payRow: { height: 64, borderWidth: 2, borderColor: 'transparent' },
+  payRowOn: { borderColor: c.ink },
+  payVal: { fontFamily: font.regular, fontSize: 13, color: c.text2, marginTop: 2 },
+  note: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: c.text2, textAlign: 'center', marginTop: 8, marginBottom: 4, paddingHorizontal: 16 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center' },
   stepVal: { fontFamily: font.semibold, fontSize: 15.5, color: c.text, minWidth: 74, textAlign: 'center' },

@@ -8,6 +8,7 @@ import {
   fromKey,
   monthReport,
   nextPayday,
+  payAmount,
   pendingPayday,
   summarize,
   type Bill,
@@ -169,4 +170,12 @@ test('formato de dinheiro brasileiro', () => {
   assert.equal(brl(-30), '−R$ 30,00');
   assert.equal(brl(48.97, { noCents: true }), 'R$ 49');
   assert.equal(brl(0.1 + 0.2), 'R$ 0,30');
+});
+
+test('duas vezes por mês com valores diferentes: cada dia sugere o seu valor', () => {
+  const inc = { kind: 'twice' as const, amount: 1000, amounts: [1500, 1000], days: [5, 20], weekday: 5 };
+  assert.equal(payAmount(inc, '2027-01-05'), 1500);
+  assert.equal(payAmount(inc, '2027-01-20'), 1000);
+  // sem a lista de valores (versão antiga dos dados), usa o mesmo valor nos dois
+  assert.equal(payAmount({ ...inc, amounts: undefined }, '2027-01-05'), 1000);
 });

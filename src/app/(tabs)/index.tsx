@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brl, diffDays, fromKey, monthOf, monthReport, pendingPayday, prevMonth, type Summary } from '../../core/calc';
+import { brl, diffDays, fromKey, monthOf, monthReport, payAmount, pendingPayday, prevMonth, type Summary } from '../../core/calc';
 import { useData } from '../../store/data';
 import { font, themed, useTheme } from '../../theme';
 import { Card, category, dayLabel, IconBadge, longDate, monthName, SectionLabel, Separator, TAB_H, Tap } from '../../ui/kit';
@@ -25,6 +25,7 @@ export default function Home() {
 
   const payday = pendingPayday(data, today);
   const showPay = payday && payday !== hidePay;
+  const expected = payday ? payAmount(data.income, payday) : 0;
   const todayExpenses = data.expenses.filter((e) => e.date === today).sort((a, b) => b.at - a.at);
 
   // Resumo do mês anterior, nos 5 primeiros dias do mês
@@ -53,24 +54,34 @@ export default function Home() {
             <View style={{ flex: 1 }}>
               <Text style={s.payTitle}>Seu dinheiro caiu?</Text>
               <Text style={s.payText}>
-                Previsto para {dayLabel(payday, today).toLowerCase()}: {brl(data.income.amount)}
+                {expected > 0
+                  ? `Previsto para ${dayLabel(payday, today).toLowerCase()}: ${brl(expected)}`
+                  : `Pagamento previsto para ${dayLabel(payday, today).toLowerCase()}. Quanto caiu?`}
               </Text>
             </View>
           </View>
           <View style={s.payBtns}>
-            <Tap
-              haptic
-              style={[s.payBtn, s.payBtnMain]}
-              onPress={() => {
-                addIncome(data.income.amount, payday);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-              }}
-            >
-              <Text style={s.payBtnMainTxt}>Caiu</Text>
-            </Tap>
-            <Tap haptic style={s.payBtn} onPress={() => router.push({ pathname: '/entrada', params: { payday } })}>
-              <Text style={s.payBtnTxt}>Outro valor</Text>
-            </Tap>
+            {expected > 0 ? (
+              <>
+                <Tap
+                  haptic
+                  style={[s.payBtn, s.payBtnMain]}
+                  onPress={() => {
+                    addIncome(expected, payday);
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                  }}
+                >
+                  <Text style={s.payBtnMainTxt}>Caiu</Text>
+                </Tap>
+                <Tap haptic style={s.payBtn} onPress={() => router.push({ pathname: '/entrada', params: { payday } })}>
+                  <Text style={s.payBtnTxt}>Outro valor</Text>
+                </Tap>
+              </>
+            ) : (
+              <Tap haptic style={[s.payBtn, s.payBtnMain, { flex: 2 }]} onPress={() => router.push({ pathname: '/entrada', params: { payday } })}>
+                <Text style={s.payBtnMainTxt}>Dizer quanto caiu</Text>
+              </Tap>
+            )}
             <Tap style={s.payBtn} onPress={() => setHidePay(payday)}>
               <Text style={s.payBtnTxt}>Ainda não</Text>
             </Tap>
