@@ -112,6 +112,13 @@ export default function Ajustes() {
               ) : (
                 <Step label="Dia do pagamento" value={`dia ${d1}`} minus={() => setD1((d) => (d > 1 ? d - 1 : 31))} plus={() => setD1((d) => (d < 31 ? d + 1 : 1))} />
               )}
+              {kind === 'twice' && (
+                <Text style={[s.payHint, !!digits !== !!digits2 && { color: c.orange }]}>
+                  {!!digits !== !!digits2
+                    ? `O ${digits ? '2º' : '1º'} pagamento está sem valor: no dia, o Leve vai perguntar quanto caiu.`
+                    : 'Toque em cada pagamento para mudar o valor dele.'}
+                </Text>
+              )}
               <View style={{ marginTop: 12 }}>
                 <AmountPad digits={kind === 'twice' && which === 1 ? digits2 : digits} onChange={kind === 'twice' && which === 1 ? setDigits2 : setDigits} />
               </View>
@@ -209,6 +216,7 @@ const useStyles = themed('ajustes', (c) => ({
   stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 8 },
   payRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, padding: 10, borderRadius: 14, backgroundColor: c.bg, borderWidth: 2, borderColor: 'transparent' },
   payRowOn: { borderColor: c.ink },
+  payHint: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: c.text2, marginTop: 8 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center' },
   stepVal: { fontFamily: font.semibold, fontSize: 15, color: c.text, minWidth: 70, textAlign: 'center' },

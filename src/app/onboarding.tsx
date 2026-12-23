@@ -34,7 +34,10 @@ export default function Onboarding() {
   const [balDigits, setBalDigits] = useState('');
 
   const fixed = kind === 'monthly' || kind === 'twice' || kind === 'weekly';
-  const back = () => setStep((x) => (x === 3 && !fixed ? 1 : x - 1));
+  const back = () => {
+    if (step === 2 && kind === 'twice' && which === 1) return setWhich(0);
+    setStep((x) => (x === 3 && !fixed ? 1 : x - 1));
+  };
 
   const finish = () => {
     setup(
@@ -109,7 +112,13 @@ export default function Onboarding() {
           <View style={{ marginTop: 18 }}>
             <AmountDisplay digits={kind === 'twice' && which === 1 ? payDigits2 : payDigits} />
           </View>
-          <Text style={s.note}>Não sabe o valor certo? Pode deixar zerado: a cada pagamento o Leve pergunta quanto caiu.</Text>
+          <Text style={s.note}>
+            {kind === 'twice'
+              ? which === 0
+                ? 'Primeiro, o valor do 1º pagamento. Não sabe? Pode deixar zerado.'
+                : 'Agora, o valor do 2º pagamento. Não sabe? Pode deixar zerado.'
+              : 'Não sabe o valor certo? Pode deixar zerado: a cada pagamento o Leve pergunta quanto caiu.'}
+          </Text>
 
           {kind === 'weekly' ? (
             <View style={s.whenRow}>
@@ -125,9 +134,12 @@ export default function Onboarding() {
                 const dg = i === 0 ? payDigits : payDigits2;
                 return (
                   <Pressable key={i} onPress={() => setWhich(i)} style={[s.whenRow, s.payRow, on && s.payRowOn]} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                    <View style={[s.badge, on && s.badgeOn]}>
+                      <Text style={[s.badgeTxt, on && s.badgeTxtOn]}>{i + 1}</Text>
+                    </View>
                     <View style={{ flex: 1 }}>
                       <Text style={s.whenLabel}>{i === 0 ? '1º pagamento' : '2º pagamento'}</Text>
-                      <Text style={s.payVal}>{dg ? brl(Number(dg) / 100) : 'Toque para digitar o valor'}</Text>
+                      <Text style={s.payVal}>{dg ? brl(Number(dg) / 100) : 'Sem valor ainda'}</Text>
                     </View>
                     <Stepper value={`dia ${d}`} onMinus={() => setD((x) => (x > 1 ? x - 1 : 31))} onPlus={() => setD((x) => (x < 31 ? x + 1 : 1))} />
                   </Pressable>
@@ -143,7 +155,17 @@ export default function Onboarding() {
 
           <View style={{ flex: 1 }} />
           <AmountPad digits={kind === 'twice' && which === 1 ? payDigits2 : payDigits} onChange={kind === 'twice' && which === 1 ? setPayDigits2 : setPayDigits} />
-          <PrimaryButton label="Continuar" onPress={() => setStep(3)} disabled={kind === 'twice' && day1 === day2} style={{ marginTop: 12 }} />
+          {kind === 'twice' && which === 1 && !payDigits2 && !!payDigits && (
+            <Pressable onPress={() => setPayDigits2(payDigits)} style={s.same} accessibilityRole="button">
+              <Text style={s.sameTxt}>Usar o mesmo valor do 1º ({brl(Number(payDigits) / 100)})</Text>
+            </Pressable>
+          )}
+          <PrimaryButton
+            label={kind === 'twice' && which === 0 ? 'Próximo: 2º pagamento' : 'Continuar'}
+            onPress={() => (kind === 'twice' && which === 0 ? setWhich(1) : setStep(3))}
+            disabled={kind === 'twice' && day1 === day2}
+            style={{ marginTop: 12 }}
+          />
         </View>
       )}
 
@@ -207,6 +229,12 @@ const useStyles = themed('onboarding', (c) => ({
   payRow: { height: 64, borderWidth: 2, borderColor: 'transparent' },
   payRowOn: { borderColor: c.ink },
   payVal: { fontFamily: font.regular, fontSize: 13, color: c.text2, marginTop: 2 },
+  badge: { width: 26, height: 26, borderRadius: 13, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  badgeOn: { backgroundColor: c.ink },
+  badgeTxt: { fontFamily: font.semibold, fontSize: 13, color: c.text2 },
+  badgeTxtOn: { color: c.onInk },
+  same: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12, marginBottom: 2 },
+  sameTxt: { fontFamily: font.semibold, fontSize: 14.5, color: c.green },
   note: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: c.text2, textAlign: 'center', marginTop: 8, marginBottom: 4, paddingHorizontal: 16 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center' },
