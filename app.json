@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Leve",
+    "slug": "leve",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "leve",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.apollo.leve"
+    },
+    "android": {
+      "package": "com.apollo.leve",
+      "adaptiveIcon": {
+        "backgroundColor": "#111114",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 140,
+          "backgroundColor": "#F2F2F7",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#000000"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
+  }
+}
