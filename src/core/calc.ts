@@ -38,6 +38,8 @@ export type Bill = {
   month?: string;
   /** Valor muda todo mês (ex.: cartão). Só muda o texto mostrado. */
   variable?: boolean;
+  /** Conta parcelada: quantas parcelas no total e o mês da 1ª ("AAAA-MM"). Depois da última, para de aparecer. */
+  parcels?: { total: number; first: string };
 };
 
 export type Category = 'food' | 'transport' | 'market' | 'health' | 'fun' | 'other';
@@ -100,7 +102,14 @@ export function dateInMonth(month: string, day: number): string {
   return `${month}-${pad(Math.min(Math.max(1, day), daysInMonth(y, m - 1)))}`;
 }
 
-function addMonths(month: string, n: number): string {
+/** Quantos meses de `a` até `b` ("AAAA-MM"). */
+export function monthsBetween(a: string, b: string): number {
+  const [ya, ma] = a.split('-').map(Number);
+  const [yb, mb] = b.split('-').map(Number);
+  return (yb - ya) * 12 + (mb - ma);
+}
+
+export function addMonths(month: string, n: number): string {
   const [y, m] = month.split('-').map(Number);
   const d = new Date(y, m - 1 + n, 1, 12);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
@@ -188,10 +197,31 @@ export function occurrences(bill: Bill, from: string, to: string): { date: strin
   }
   const out: { date: string; month: string }[] = [];
   for (let m = monthOf(from); m <= monthOf(to); m = addMonths(m, 1)) {
+    if (bill.parcels) {
+      const n = monthsBetween(bill.parcels.first, m);
+      if (n < 0 || n >= bill.parcels.total) continue; // antes da 1ª ou depois da última parcela
+    }
     const date = dateInMonth(m, bill.day);
     if (date >= from && date <= to) out.push({ date, month: m });
   }
   return out;
+}
+
+/** Número da parcela daquele mês (1 = primeira), ou null se a conta não é parcelada. */
+export function parcelNumber(bill: Bill, month: string): number | null {
+  if (!bill.parcels) return null;
+  return monthsBetween(bill.parcels.first, month) + 1;
+}
+
+/**
+ * Monta as parcelas a partir do que a pessoa sabe: "são 10 parcelas e faltam 7".
+ * A próxima a vencer (a partir de hoje) é a primeira das que faltam.
+ */
+export function parcelsFrom(total: number, remaining: number, day: number, today: string): { total: number; first: string } {
+  // a próxima parcela vence este mês se o dia ainda não passou; senão, no mês que vem
+  const nextMonth = dateInMonth(monthOf(today), day) >= today ? monthOf(today) : addMonths(monthOf(today), 1);
+  const paidAlready = Math.max(0, total - remaining);
+  return { total, first: addMonths(nextMonth, -paidAlready) };
 }
 
 /**

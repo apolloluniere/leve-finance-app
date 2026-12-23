@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { addDays, brl, dueBills, fromKey, monthOf, occurrences, type Bill, type DueItem } from '../../core/calc';
+import { addDays, brl, dueBills, fromKey, monthOf, occurrences, parcelNumber, type Bill, type DueItem } from '../../core/calc';
 import { useData } from '../../store/data';
 import { font, themed, tints, useTheme } from '../../theme';
 import { Card, dayLabel, IconBadge, monthName, Segmented, SectionLabel, Separator, TAB_H, Tap } from '../../ui/kit';
@@ -110,8 +110,15 @@ export default function Contas() {
                             {d.bill.name}
                           </Text>
                           <Text style={s.rowSub} numberOfLines={1}>
-                            {d.bill.repeat ? (d.bill.variable ? `Dia ${d.bill.day}` : `Todo mês, dia ${d.bill.day}`) : 'Só este mês'}
-                            {d.bill.variable ? ' · valor varia' : ''}
+                            {d.bill.parcels
+                              ? parcelNumber(d.bill, d.month) === d.bill.parcels.total
+                                ? `Última parcela (${d.bill.parcels.total} de ${d.bill.parcels.total})`
+                                : `Parcela ${parcelNumber(d.bill, d.month)} de ${d.bill.parcels.total}`
+                              : d.bill.repeat
+                                ? d.bill.variable
+                                  ? `Dia ${d.bill.day} · valor varia`
+                                  : `Todo mês, dia ${d.bill.day}`
+                                : 'Só este mês'}
                           </Text>
                         </View>
                         <Text style={s.rowVal}>{brl(d.bill.amount)}</Text>

@@ -8,7 +8,10 @@ import {
   fromKey,
   monthReport,
   nextPayday,
+  parcelNumber,
+  parcelsFrom,
   payAmount,
+  occurrences,
   pendingPayday,
   summarize,
   type Bill,
@@ -178,4 +181,26 @@ test('duas vezes por mês com valores diferentes: cada dia sugere o seu valor', 
   assert.equal(payAmount(inc, '2027-01-20'), 1000);
   // sem a lista de valores (versão antiga dos dados), usa o mesmo valor nos dois
   assert.equal(payAmount({ ...inc, amounts: undefined }, '2027-01-05'), 1000);
+});
+
+test('parcelado: "10 parcelas, faltam 7" — a próxima é a 4ª e a última vence no mês certo', () => {
+  // hoje 23/12, vence dia 10 → a próxima é em janeiro
+  const p = parcelsFrom(10, 7, 10, '2026-12-23');
+  assert.deepEqual(p, { total: 10, first: '2026-10' });
+  const b = bill('cel', 'Celular', 150, 10, { parcels: p });
+  assert.equal(parcelNumber(b, '2027-01'), 4);
+  const occ = occurrences(b, '2026-12-23', '2027-12-31').map((o) => o.month);
+  assert.deepEqual(occ, ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06', '2027-07']);
+});
+
+test('parcelado: se o dia ainda não passou, a próxima parcela é deste mês', () => {
+  assert.deepEqual(parcelsFrom(3, 3, 28, '2026-12-23'), { total: 3, first: '2026-12' });
+});
+
+test('conta parcelada some das contas a pagar depois da última parcela', () => {
+  const d = base({ bills: [bill('cel', 'Celular', 150, 24, { parcels: { total: 2, first: '2026-11' } })] });
+  // novembro e dezembro: a de dezembro (24) ainda aparece; janeiro já não existe
+  assert.deepEqual(summarize(d, '2026-12-23').due.map((x) => x.month), ['2026-12']);
+  const s = summarize({ ...d, income: { kind: 'variable', amount: 0, days: [], weekday: 5 } }, '2026-12-25');
+  assert.deepEqual(s.due.map((x) => x.month), ['2026-12']); // atrasada de dezembro, nada de janeiro
 });

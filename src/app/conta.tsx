@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { addDays, brl, monthOf, type BillIcon } from '../core/calc';
+import { addDays, addMonths, brl, dateInMonth, monthOf, monthsBetween, parcelsFrom, type BillIcon } from '../core/calc';
 import { useData } from '../store/data';
 import { font, themed, tints, useTheme } from '../theme';
 import { AmountDisplay, AmountPad, BILL_ICONS, billIcon, digitsOf, PrimaryButton, Tap } from '../ui/kit';
@@ -40,6 +40,14 @@ export default function Conta() {
   const [iconTouched, setIconTouched] = useState(!!editing);
   const [repeat, setRepeat] = useState(editing?.repeat ?? true);
   const [variable, setVariable] = useState(editing?.variable ?? false);
+  // Parcelado: total e quantas faltam (contando a próxima)
+  const [parcelOn, setParcelOn] = useState(!!editing?.parcels);
+  const [total, setTotal] = useState(editing?.parcels?.total ?? 10);
+  const [remaining, setRemaining] = useState(() => {
+    if (!editing?.parcels) return 10;
+    const next = dateInMonth(monthOf(today), editing.day) >= today ? monthOf(today) : addMonths(monthOf(today), 1);
+    return Math.min(editing.parcels.total, Math.max(1, editing.parcels.total - monthsBetween(editing.parcels.first, next)));
+  });
   const value = Number(digits || '0') / 100;
 
   // ---------- "Quanto você pagou?"
@@ -83,6 +91,7 @@ export default function Conta() {
       repeat,
       month: repeat ? undefined : (editing?.month ?? month),
       variable,
+      parcels: repeat && parcelOn ? parcelsFrom(total, Math.min(remaining, total), day, today) : undefined,
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.back();
@@ -158,6 +167,61 @@ export default function Conta() {
             <Text style={s.rowTxt}>Repete todo mês</Text>
             <Switch value={repeat} onValueChange={setRepeat} trackColor={{ true: c.greenBar, false: c.fill }} thumbColor="#FFFFFF" />
           </View>
+          {repeat && (
+            <>
+              <View style={s.sep} />
+              <View style={s.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.rowTxt}>Parcelado</Text>
+                  <Text style={s.rowSub}>Carnê, empréstimo, compra parcelada...</Text>
+                </View>
+                <Switch value={parcelOn} onValueChange={setParcelOn} trackColor={{ true: c.greenBar, false: c.fill }} thumbColor="#FFFFFF" />
+              </View>
+              {parcelOn && (
+                <>
+                  <View style={s.sep} />
+                  <View style={s.row}>
+                    <Text style={s.rowTxt}>Total de parcelas</Text>
+                    <View style={s.stepper}>
+                      <Pressable onPress={() => setTotal((t) => Math.max(2, t - 1))} style={s.stepBtn} hitSlop={6} accessibilityLabel="Menos parcelas">
+                        <Ionicons name="remove" size={18} color={c.text} />
+                      </Pressable>
+                      <Text style={s.stepVal}>{total}</Text>
+                      <Pressable
+                        onPress={() => setTotal((t) => Math.min(120, t + 1))}
+                        style={s.stepBtn}
+                        hitSlop={6}
+                        accessibilityLabel="Mais parcelas"
+                      >
+                        <Ionicons name="add" size={18} color={c.text} />
+                      </Pressable>
+                    </View>
+                  </View>
+                  <View style={s.sep} />
+                  <View style={s.row}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.rowTxt}>Faltam pagar</Text>
+                      <Text style={s.rowSub}>Contando a próxima</Text>
+                    </View>
+                    <View style={s.stepper}>
+                      <Pressable onPress={() => setRemaining((r) => Math.max(1, Math.min(r, total) - 1))} style={s.stepBtn} hitSlop={6} accessibilityLabel="Faltam menos">
+                        <Ionicons name="remove" size={18} color={c.text} />
+                      </Pressable>
+                      <Text style={s.stepVal}>{Math.min(remaining, total)}</Text>
+                      <Pressable onPress={() => setRemaining((r) => Math.min(total, r + 1))} style={s.stepBtn} hitSlop={6} accessibilityLabel="Faltam mais">
+                        <Ionicons name="add" size={18} color={c.text} />
+                      </Pressable>
+                    </View>
+                  </View>
+                  {value > 0 && (
+                    <Text style={s.parcelNote}>
+                      Ainda vai pagar {brl(value * Math.min(remaining, total))} em {Math.min(remaining, total)} {Math.min(remaining, total) === 1 ? 'parcela' : 'parcelas'}.
+                    </Text>
+                  )}
+                </>
+              )}
+            </>
+          )}
           <View style={s.sep} />
           <View style={s.row}>
             <View style={{ flex: 1 }}>
@@ -236,6 +300,7 @@ const useStyles = themed('conta', (c) => ({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.fill, alignItems: 'center', justifyContent: 'center' },
   stepVal: { fontFamily: font.semibold, fontSize: 17, color: c.text, minWidth: 28, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  parcelNote: { fontFamily: font.regular, fontSize: 13, color: c.text2, paddingHorizontal: 16, paddingBottom: 12 },
   delete: { alignSelf: 'center', marginTop: 18, paddingHorizontal: 16, paddingVertical: 10 },
   deleteTxt: { fontFamily: font.semibold, fontSize: 15.5, color: c.red },
 }));

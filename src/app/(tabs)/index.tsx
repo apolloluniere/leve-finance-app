@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brl, diffDays, fromKey, monthOf, monthReport, payAmount, pendingPayday, prevMonth, type Summary } from '../../core/calc';
+import { brl, diffDays, fromKey, monthOf, monthReport, parcelNumber, payAmount, pendingPayday, prevMonth, type Summary } from '../../core/calc';
 import { useData } from '../../store/data';
 import { font, themed, useTheme } from '../../theme';
 import { Card, category, dayLabel, IconBadge, longDate, monthName, SectionLabel, Separator, TAB_H, Tap } from '../../ui/kit';
@@ -150,6 +150,7 @@ export default function Home() {
                     </Text>
                     <Text style={[s.rowSub, d.overdue && { color: c.red, fontFamily: font.semibold }, soon && { color: c.orange, fontFamily: font.semibold }]}>
                       {d.overdue ? 'Atrasada' : soon ? `Vence ${dayLabel(d.date, today).toLowerCase()}` : dayLabel(d.date, today)}
+                      {d.bill.parcels ? ` · ${parcelNumber(d.bill, d.month)}/${d.bill.parcels.total}` : ''}
                     </Text>
                   </View>
                   <Text style={s.rowVal}>{brl(d.bill.amount)}</Text>
