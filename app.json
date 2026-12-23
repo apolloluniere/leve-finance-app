@@ -40,6 +40,20 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "d2e61eef-6a3a-486b-bbc4-eec9e3a5341e"
+      }
+    },
+    "owner": "apolloluniere",
+    "updates": {
+      "url": "https://u.expo.dev/d2e61eef-6a3a-486b-bbc4-eec9e3a5341e"
     }
   }
 }
