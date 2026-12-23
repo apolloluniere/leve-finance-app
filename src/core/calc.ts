@@ -46,8 +46,12 @@ export type Category = 'food' | 'transport' | 'market' | 'health' | 'fun' | 'oth
 
 export type Expense = { id: string; amount: number; cat: Category; date: string; at: number; note?: string };
 export type IncomeEntry = { id: string; amount: number; date: string; at: number; payday?: string };
-/** Uma conta paga: qual conta, de qual mês, quanto, quando. */
-export type Payment = { billId: string; month: string; amount: number; date: string; at: number };
+/**
+ * Uma conta paga: qual conta, de qual mês, quanto, quando.
+ * `prepaid`: já estava paga antes de ser cadastrada. Conta como paga, mas não mexe no saldo
+ * (o saldo que a pessoa informou já estava sem esse dinheiro). Nesses, `at` é 0.
+ */
+export type Payment = { billId: string; month: string; amount: number; date: string; at: number; prepaid?: boolean };
 
 export type Data = {
   income: Income;
@@ -217,9 +221,9 @@ export function parcelNumber(bill: Bill, month: string): number | null {
  * Monta as parcelas a partir do que a pessoa sabe: "são 10 parcelas e faltam 7".
  * A próxima a vencer (a partir de hoje) é a primeira das que faltam.
  */
-export function parcelsFrom(total: number, remaining: number, day: number, today: string): { total: number; first: string } {
-  // a próxima parcela vence este mês se o dia ainda não passou; senão, no mês que vem
-  const nextMonth = dateInMonth(monthOf(today), day) >= today ? monthOf(today) : addMonths(monthOf(today), 1);
+export function parcelsFrom(total: number, remaining: number, day: number, today: string, paidThisMonth = false): { total: number; first: string } {
+  // a próxima parcela vence este mês se o dia ainda não passou (e não foi paga antes); senão, no mês que vem
+  const nextMonth = !paidThisMonth && dateInMonth(monthOf(today), day) >= today ? monthOf(today) : addMonths(monthOf(today), 1);
   const paidAlready = Math.max(0, total - remaining);
   return { total, first: addMonths(nextMonth, -paidAlready) };
 }
@@ -249,7 +253,7 @@ export function balance(data: Data): number {
   let b = data.startBalance;
   for (const i of data.incomes) if (after(i)) b += i.amount;
   for (const e of data.expenses) if (after(e)) b -= e.amount;
-  for (const p of data.payments) if (after(p)) b -= p.amount;
+  for (const p of data.payments) if (!p.prepaid && after(p)) b -= p.amount;
   return cents(b);
 }
 

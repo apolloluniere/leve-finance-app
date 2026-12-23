@@ -204,3 +204,17 @@ test('conta parcelada some das contas a pagar depois da última parcela', () => 
   const s = summarize({ ...d, income: { kind: 'variable', amount: 0, days: [], weekday: 5 } }, '2026-12-25');
   assert.deepEqual(s.due.map((x) => x.month), ['2026-12']); // atrasada de dezembro, nada de janeiro
 });
+
+test('parcela deste mês já paga antes de cadastrar: não aparece a pagar e não sai do saldo de novo', () => {
+  // parcelado em 12x, vence dia 25, a deste mês já foi paga no dia 21
+  const parcels = parcelsFrom(12, 11, 25, '2026-12-22', true);
+  assert.deepEqual(parcels, { total: 12, first: '2026-12' });
+  const d = base({
+    bills: [bill('tv', 'TV', 200, 25, { parcels })],
+    payments: [{ billId: 'tv', month: '2026-12', amount: 200, date: '2026-12-22', at: 0, prepaid: true }],
+  });
+  const s = summarize(d, '2026-12-22');
+  assert.deepEqual(s.due, []); // dezembro está paga; janeiro vence depois do salário
+  assert.equal(s.balance, 1429); // o saldo informado não muda
+  assert.equal(parcelNumber(d.bills[0], '2027-01'), 2);
+});

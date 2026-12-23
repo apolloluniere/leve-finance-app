@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { addDays, addMonths, brl, dateInMonth, monthOf, monthsBetween, parcelsFrom, type BillIcon } from '../core/calc';
+import { addDays, addMonths, brl, dateInMonth, isPaid, monthOf, monthsBetween, parcelsFrom, type BillIcon } from '../core/calc';
 import { useData } from '../store/data';
 import { font, themed, tints, useTheme } from '../theme';
 import { AmountDisplay, AmountPad, BILL_ICONS, billIcon, digitsOf, PrimaryButton, Tap } from '../ui/kit';
@@ -45,10 +45,21 @@ export default function Conta() {
   const [total, setTotal] = useState(editing?.parcels?.total ?? 10);
   const [remaining, setRemaining] = useState(() => {
     if (!editing?.parcels) return 10;
-    const next = dateInMonth(monthOf(today), editing.day) >= today ? monthOf(today) : addMonths(monthOf(today), 1);
+    const paidNow = !!data && isPaid(data, editing.id, monthOf(today));
+    const next = !paidNow && dateInMonth(monthOf(today), editing.day) >= today ? monthOf(today) : addMonths(monthOf(today), 1);
     return Math.min(editing.parcels.total, Math.max(1, editing.parcels.total - monthsBetween(editing.parcels.first, next)));
   });
   const value = Number(digits || '0') / 100;
+
+  // "Já paguei a deste mês": a conta deste mês já saiu do bolso antes de cadastrar
+  const thisMonth = monthOf(today);
+  const thisDate = dateInMonth(thisMonth, day);
+  const alreadyPaid = !!editing && !!data && isPaid(data, editing.id, thisMonth);
+  const canPrepay = !alreadyPaid && !!data && thisDate >= data.startDate && (repeat || !editing?.month || editing.month === thisMonth);
+  const [paidTouched, setPaidTouched] = useState(false);
+  const [paidNowState, setPaidNow] = useState(false);
+  // sem mexer: se o dia deste mês já passou, provavelmente já pagou
+  const paidNow = paidTouched ? paidNowState : !editing && thisDate < today;
 
   // ---------- "Quanto você pagou?"
   if (pay && editing) {
@@ -91,8 +102,8 @@ export default function Conta() {
       repeat,
       month: repeat ? undefined : (editing?.month ?? month),
       variable,
-      parcels: repeat && parcelOn ? parcelsFrom(total, Math.min(remaining, total), day, today) : undefined,
-    });
+      parcels: repeat && parcelOn ? parcelsFrom(total, Math.min(remaining, total), day, today, (canPrepay && paidNow) || alreadyPaid) : undefined,
+    }, { paidMonth: canPrepay && paidNow ? thisMonth : undefined });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     router.back();
   };
@@ -167,6 +178,26 @@ export default function Conta() {
             <Text style={s.rowTxt}>Repete todo mês</Text>
             <Switch value={repeat} onValueChange={setRepeat} trackColor={{ true: c.greenBar, false: c.fill }} thumbColor="#FFFFFF" />
           </View>
+          {canPrepay && (
+            <>
+              <View style={s.sep} />
+              <View style={s.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.rowTxt}>Já paguei a deste mês</Text>
+                  <Text style={s.rowSub}>Marca como paga sem tirar do saldo de novo.</Text>
+                </View>
+                <Switch
+                  value={paidNow}
+                  onValueChange={(v) => {
+                    setPaidTouched(true);
+                    setPaidNow(v);
+                  }}
+                  trackColor={{ true: c.greenBar, false: c.fill }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            </>
+          )}
           {repeat && (
             <>
               <View style={s.sep} />
@@ -201,7 +232,7 @@ export default function Conta() {
                   <View style={s.row}>
                     <View style={{ flex: 1 }}>
                       <Text style={s.rowTxt}>Faltam pagar</Text>
-                      <Text style={s.rowSub}>Contando a próxima</Text>
+                      <Text style={s.rowSub}>{canPrepay && paidNow ? 'Sem contar a deste mês' : alreadyPaid ? 'Depois da deste mês' : 'Contando a próxima'}</Text>
                     </View>
                     <View style={s.stepper}>
                       <Pressable onPress={() => setRemaining((r) => Math.max(1, Math.min(r, total) - 1))} style={s.stepBtn} hitSlop={6} accessibilityLabel="Faltam menos">

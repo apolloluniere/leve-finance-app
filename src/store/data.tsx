@@ -35,7 +35,8 @@ type Ctx = {
   removeIncome: (id: string) => void;
   /** Pagamento previsto: "não caiu" (não soma nada, só para de perguntar). */
   skipPayday: (payday: string) => void;
-  saveBill: (bill: Omit<Bill, 'id'> & { id?: string }) => void;
+  /** `paidMonth`: a conta daquele mês já estava paga antes (marca como paga sem mexer no saldo). */
+  saveBill: (bill: Omit<Bill, 'id'> & { id?: string }, opts?: { paidMonth?: string }) => void;
   removeBill: (id: string) => void;
   payBill: (bill: Bill, month: string, amount: number) => void;
   unpayBill: (billId: string, month: string) => void;
@@ -128,12 +129,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
         })),
       removeIncome: (id) => update((d) => ({ ...d, incomes: d.incomes.filter((i) => i.id !== id) })),
       skipPayday: (payday) => update((d) => ({ ...d, handledPaydays: [...d.handledPaydays, payday] })),
-      saveBill: (bill) =>
+      saveBill: (bill, opts) =>
         update((d) => {
           const id = bill.id ?? uid();
           const full = { ...bill, id, amount: cents(bill.amount) } as Bill;
           const exists = d.bills.some((b) => b.id === id);
-          return { ...d, bills: exists ? d.bills.map((b) => (b.id === id ? full : b)) : [...d.bills, full] };
+          const pm = opts?.paidMonth;
+          const payments =
+            pm && !d.payments.some((p) => p.billId === id && p.month === pm)
+              ? [...d.payments, { billId: id, month: pm, amount: full.amount, date: today, at: 0, prepaid: true }]
+              : d.payments;
+          return { ...d, payments, bills: exists ? d.bills.map((b) => (b.id === id ? full : b)) : [...d.bills, full] };
         }),
       removeBill: (id) => update((d) => ({ ...d, bills: d.bills.filter((b) => b.id !== id), payments: d.payments.filter((p) => p.billId !== id) })),
       payBill: (bill, month, amount) =>
